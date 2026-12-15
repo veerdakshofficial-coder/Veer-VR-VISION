@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>SK Vision</title>
+<title>Veer VR Vision</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#05070c">
 <link rel="icon" href="icon-192.png">
@@ -12,9 +12,9 @@
 /* VOICE: playful tech demo, Quest-like calm glass
    IDEA: a mixed-reality headset home screen living in your room
    PICTURE: floating glass screens + real 3D objects over the live camera, ghost hands
-   COLOUR and TYPE: near-black glass, white ink, cyan #5ee0ff accent; system UI font
+   COLOUR and TYPE: near-black glass, white ink, cyan #ffb454 accent; system UI font
    LAYOUT: full-bleed camera, 3D panels, small HUD chip + menu sheet + tool bars */
-:root{--acc:#5ee0ff;--glass:rgba(18,20,28,.78);--ink:#f4f7ff}
+:root{--acc:#ffb454;--glass:rgba(18,20,28,.78);--ink:#f4f7ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 #cam,#env,#gl,#fx,#hands{position:fixed;inset:0;width:100%;height:100%}
@@ -103,6 +103,21 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #start ul{margin:0 0 22px;padding-left:20px;color:#c3cce0}
 #go{width:100%;min-height:58px;font-size:19px;background:var(--acc);color:#001018;border:0}
 #st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
+.yres{max-height:520px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px}
+.yres button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;white-space:normal}
+.yres img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.yres p{grid-column:1/-1;margin:8px}
+#mic{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:8;width:64px;height:64px;border-radius:50%;border:0;background:var(--acc);color:#1b1000;font-weight:700}
+#mic.on{outline:6px solid rgba(255,180,84,.4)}
+.panel{background:linear-gradient(160deg,rgba(38,34,48,.86),rgba(14,13,20,.86))}
+.panel button{min-height:44px;border-radius:14px}
+#menu{border-radius:24px}
+#menu h3{text-transform:none;letter-spacing:0;font-size:15px}
+#menu .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#menu .row input{grid-column:1/-1}
+#menu button{min-height:48px;border-radius:14px}
+.tm{font-size:64px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.notes{width:100%;height:150px;border-radius:14px;border:0;padding:12px;background:rgba(255,255,255,.08);color:inherit;font:inherit;margin-top:10px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -117,7 +132,7 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 <div id="hud">
   <div id="chip"><i id="dot"></i><span id="chipT">Starting…</span></div>
   <div class="tbar" id="drawBar" hidden>
-    <button class="sw sel" data-act="col" data-c="#5ee0ff" style="background:#5ee0ff"></button>
+    <button class="sw sel" data-act="col" data-c="#ffb454" style="background:#ffb454"></button>
     <button class="sw" data-act="col" data-c="#ff4f9a" style="background:#ff4f9a"></button>
     <button class="sw" data-act="col" data-c="#ffd23f" style="background:#ffd23f"></button>
     <button class="sw" data-act="col" data-c="#7dff6a" style="background:#7dff6a"></button>
@@ -130,6 +145,8 @@ button.sel{border-color:var(--acc);color:var(--acc)}
   <div id="toast"></div>
   <div id="ring" hidden></div>
   <div id="menu" hidden>
+    <h3>Tools</h3>
+    <div class="row"><button data-act="voice">Voice command</button><button data-act="tools">Timer and notes</button><button data-act="torch">Flashlight</button><button data-act="zoomIn">Zoom in</button><button data-act="zoomOut">Zoom out</button></div>
     <h3>Play</h3>
     <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
     <h3>World</h3>
@@ -142,20 +159,22 @@ button.sel{border-color:var(--acc);color:var(--acc)}
     <div class="row"><button data-act="recenter">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="swapLR">Swap left/right</button><button data-act="resetLayout">Reset layout</button><button data-act="beep">Sound test</button></div>
     <h3>Drawings</h3>
     <div class="row"><button data-act="clearDraw">Clear drawings</button><button data-act="keepDraw" id="bKeep">Keep drawings: Off</button></div>
-    <h3>Play a YouTube link</h3>
-    <div class="row"><input id="url" placeholder="Paste a YouTube link" inputmode="url" autocomplete="off"><button data-act="load">Play</button></div>
+    <h3>YouTube</h3>
+    <div class="row"><input id="url" placeholder="Search, video link or playlist" autocomplete="off"><button data-act="load">Go</button></div>
+    <div class="row"><input id="ytkey" type="password" placeholder="YouTube API key (for search)" autocomplete="off"><button data-act="saveKey">Save key</button></div>
     <div class="row"><button data-act="close">Close menu</button></div>
   </div>
   <button id="menuBtn" data-act="menu">Menu</button>
   <button id="shotBtn" class="hudb" data-act="snap" style="left:14px">📸</button>
   <button id="sndBtn" class="hudb" data-act="sound" style="left:88px">🔊</button>
-  <div id="shot" hidden><img id="shotImg" alt="SK Vision snapshot"><p>Long-press the picture to download it</p>
+  <div id="shot" hidden><img id="shotImg" alt="Veer VR Vision snapshot"><p>Long-press the picture to download it</p>
     <div class="row" style="justify-content:center"><button id="shareB">Share</button><button data-act="shotClose">Close</button></div></div>
 </div>
 
+<button id="mic" data-act="voice">Voice</button>
 <div id="start">
   <div class="card">
-    <h1>SK <span>Vision</span></h1>
+    <h1>Veer <span>VR Vision</span></h1>
     <p>Your phone as a mini mixed-reality headset. Camera passthrough, hand tracking, floating screens, 3D objects and games, all in the browser.</p>
     <ul>
       <li>Open this in Chrome and allow camera, motion and location (for weather)</li>
@@ -230,7 +249,8 @@ const vid = makePanel(`
   <div class="bar">
     <button data-act="back">−10s</button><button data-act="play" class="playB">Play</button><button data-act="fwd">+10s</button>
     <button data-act="flat" data-p="vid">👆 Touch</button><button data-act="mute" class="muteB">Sound on</button><button data-act="closer">Bigger</button><button data-act="farther">Smaller</button>
-  </div>`, 760, '', 1950);
+  </div>
+  <div class="bar"><button data-act="ytPrev">Previous</button><button data-act="ytNext">Next</button><button data-act="ytResults">Results</button><button data-act="cinema">Cinema</button></div>`, 760, '', 1950);
 const info = makePanel(`
   <h2>Hand controls</h2>
   <p><b>Point</b> your index finger at a button and hold still to click</p>
@@ -249,8 +269,71 @@ const KROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const kb = makePanel(`<div class="kout"><span class="ktext"></span><i class="kcar"></i></div>
   ${KROWS.map(r => `<div class="krow">${[...r].map(c => `<button class="key" data-act="key" data-k="${c}">${c}</button>`).join('')}</div>`).join('')}
   <div class="krow"><button class="key" data-act="key" data-k=".">.</button><button class="key" data-act="key" data-k="/">/</button><button class="key wide" data-act="key" data-k=" ">space</button><button class="key" data-act="key" data-k="-">-</button><button class="key" data-act="bksp">⌫</button></div>
-  <div class="krow"><button data-act="kClear">Clear</button><button data-act="kGo" class="kgo">Search / Go</button><button data-act="kYT">Play YT link</button><button data-act="kStock">Stock chart</button><button data-act="kClose">Close</button></div>`, 760, 'kbp', 1350);
+  <div class="krow"><button data-act="kClear">Clear</button><button data-act="kGo" class="kgo">Search / Go</button><button data-act="kYT">YouTube</button><button data-act="kStock">Stock chart</button><button data-act="kClose">Close</button></div>`, 760, 'kbp', 1350);
 kb.element.hidden = true;
+const found = makePanel(`<div class="yres"><p>Type on the keyboard, then tap YouTube.</p></div><div class="grab"></div>
+  <div class="bar"><button data-act="kb">Keyboard</button><button data-act="resClose">Close</button></div>`, 720, '', 1350);
+found.element.hidden = true;
+const camTrack = () => cam.srcObject?.getVideoTracks()[0];
+const tool = makePanel(`<div class="tm">00:00</div><div class="bar"><button data-act="tAdd" data-m="1">+1 min</button><button data-act="tAdd" data-m="5">+5 min</button><button data-act="tRun">Start or pause</button><button data-act="tReset">Reset</button></div>
+  <textarea class="notes" placeholder="Notes. Say: note buy milk"></textarea><div class="bar"><button data-act="nType">Add keyboard text</button><button data-act="nClear">Clear notes</button><button data-act="toolClose">Close</button></div><div class="grab"></div>`, 520, '', 1300);
+tool.element.hidden = true;
+let tLeft = 0, tOn = false, torchOn = false, rec = null;
+const notes = q(tool, '.notes');
+const saveNotes = () => { try { localStorage.setItem('veer-notes', notes.value); } catch {} };
+try { notes.value = localStorage.getItem('veer-notes') || ''; } catch {}
+notes.addEventListener('input', saveNotes);
+const addNote = t => { if (!t.trim()) return; notes.value += (notes.value ? '\n' : '') + t; saveNotes(); toast('Note saved'); };
+const tShow = () => q(tool, '.tm').textContent = [tLeft / 60, tLeft % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+setInterval(() => { if (!tOn) return; tLeft--; tShow(); if (tLeft <= 0){ tOn = false; toast('Time is up'); navigator.vibrate?.([400, 200, 400]); front(tool); } }, 1000);
+function zoom(dir){
+  const t = camTrack(), z = t?.getCapabilities?.().zoom; if (!z) return toast('Zoom is not available on this camera');
+  const v = Math.min(z.max, Math.max(z.min, (t.getSettings().zoom || 1) + dir * .5));
+  t.applyConstraints({advanced: [{zoom: v}]}).catch(() => toast('Could not zoom'));
+}
+function command(said){
+  const s = said.toLowerCase().replace(/[.?!]$/, '').trim(); let m;
+  if (m = s.match(/^(?:search|youtube|play) (.+)/)) return ytFind(m[1]);
+  if (m = s.match(/^note (.+)/)) return addNote(m[1]);
+  if (m = s.match(/timer (?:for )?(\d+)/)){ tLeft = m[1] * 60; tOn = true; tShow(); return front(tool); }
+  const map = {play: () => ytCmd('playVideo'), pause: () => ytCmd('pauseVideo'), next: () => acts.ytNext(), cinema: () => acts.cinema(q(vid, '[data-act="cinema"]')),
+    'open youtube': () => front(vid), keyboard: () => acts.kb(), notes: () => front(tool), draw: () => acts.draw(), flashlight: () => acts.torch(),
+    'zoom in': () => zoom(1), 'zoom out': () => zoom(-1), 'bring all here': () => acts.recenter()};
+  if (map[s]) return map[s]();
+  openWeb(said); front(web);
+}
+function voice(){
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return toast('Voice is not available in this browser');
+  if (rec) return rec.stop();
+  rec = new R(); rec.lang = 'en-IN';
+  rec.onresult = e => { const t = e.results[0][0].transcript; toast('Heard: ' + t); command(t); };
+  rec.onerror = e => toast(e.error === 'not-allowed' ? 'Allow the microphone, then tap Voice again' : 'Did not catch that');
+  rec.onend = () => { rec = null; $('#mic').classList.remove('on'); };
+  rec.start(); $('#mic').classList.add('on'); toast('Listening');
+}
+let queue = [], qi = -1, cinema = false;
+function note(msg){ const p = document.createElement('p'); p.textContent = msg; q(found, '.yres').replaceChildren(p); }
+function playAt(i){ if (!queue.length) return toast('Search for something first'); qi = (i + queue.length) % queue.length; loadYT(queue[qi]); front(vid); }
+async function ytFind(text){
+  text = (text || '').trim(); if (!text) return toast('Type a search or paste a link');
+  const list = text.match(/[?&]list=([\w-]+)/), id = parseId(text);
+  if (list || (id && (/youtu/.test(text) || /\d|_/.test(id)))){ queue = []; loadYT(list ? 'list:' + list[1] : id); return front(vid); }
+  front(found); let key = ''; try { key = localStorage.getItem('ytKey') || ''; } catch {}
+  if (!key) return note('To search here, add your free YouTube API key in Menu. You can still paste any video or playlist link.');
+  note('Searching…');
+  try {
+    const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: 12, q: text, key}));
+    const j = await r.json(); if (!r.ok) return note('Search failed: ' + (j.error && j.error.message || r.status));
+    if (!j.items.length) return note('No videos found. Try other words.');
+    queue = j.items.map(v => v.id.videoId); qi = -1;
+    q(found, '.yres').replaceChildren(...j.items.map((v, i) => {
+      const b = document.createElement('button'), img = new Image(), t = document.createElement('span');
+      b.dataset.act = 'ytPick'; b.dataset.i = i; img.src = v.snippet.thumbnails.medium.url;
+      t.textContent = new DOMParser().parseFromString(v.snippet.title, 'text/html').body.textContent;
+      b.append(img, t); return b;
+    }));
+  } catch { note('Search failed. Check your internet connection.'); }
+}
 const PLAYLISTS = [['Top Hits', '37i9dQZF1DXcBWIGoYBM5M'], ['Top 50 India', '37i9dQZEVXbLZ52XmnySJg'], ['Top 50 Global', '37i9dQZEVXbMDoHDwVN2tF'], ['Lofi beats', '37i9dQZF1DWWQRwui0ExPn']];
 const sp = makePanel(`
   <div class="wbar"><b style="font-size:22px;align-self:center;margin-right:auto;padding-left:6px">♫ Spotify</b><button data-act="flat" data-p="sp">👆 Touch</button><button data-act="spClose">Close</button></div>
@@ -277,7 +360,7 @@ const ps = makePanel(`
   <div class="wbar"><b style="font-size:22px;align-self:center;margin-right:auto;padding-left:6px">🎮 PS5</b>
     <button data-act="psCode">Enter code</button><button data-act="gameMode" class="gmB">⚡ Game mode</button><button data-act="psUnmute" class="psSnd">🔊 Sound</button><button data-act="psClose">Close</button></div>
   <div class="scr"><canvas class="castC" width="1280" height="720"></canvas></div>
-  <p class="sub psSt" style="margin:10px 6px 0">On your Mac open <b>raw.githack.com/Sudhakaran7/SK-Vision/main/cast.html</b> (Chrome is best), then Menu → PS5 cast → type the code.</p>`, 960, 'psp', 1950);
+  <p class="sub psSt" style="margin:10px 6px 0">On your Mac open <b>veerdakshofficial-coder.github.io/Veer-VR-VISION/cast.html</b> (Chrome is best), then Menu → PS5 cast → type the code.</p>`, 960, 'psp', 1950);
 ps.element.hidden = true;
 let castPeer = null;
 /* the stream plays in a tiny hidden <video>; frames are painted onto a canvas in the 3D screen
@@ -305,7 +388,7 @@ async function castConnect(code){
   if (castPeer) castPeer.destroy();
   castPeer = new Peer({...PH, config: {iceServers: [{urls: 'stun:stun.l.google.com:19302'}]}});
   castPeer.on('open', id => {
-    const c = castPeer.connect('skvision-cast-' + code, {reliable: true});
+    const c = castPeer.connect('veervr-cast-' + code, {reliable: true});
     c.on('open', () => { c.send({hello: id}); psSt('Connected to Mac. Waiting for video… (click Start casting on the Mac)'); });
   });
   castPeer.on('call', call => {
@@ -355,6 +438,11 @@ const clock = makePanel(`<div class="clk"><b class="t">--:--</b><span class="d">
 const wx = makePanel(`<div class="wx"><div class="wxTop"><b class="wxT">--°</b><span class="wxI">⛅</span></div>
   <div id="wxC" class="wxC">Getting weather…</div><div class="sub wxL"></div><div class="hrs wxH"></div></div>`, 380, 'wxp');
 
+if (navigator.getBattery) navigator.getBattery().then(b => {
+  const el = document.createElement('span'); el.className = 'd'; q(clock, '.clk').append(el);
+  const show = () => el.textContent = 'Battery ' + Math.round(b.level * 100) + '%' + (b.charging ? ', charging' : '');
+  b.addEventListener('levelchange', show); b.addEventListener('chargingchange', show); show();
+});
 function tickClock(){
   const d = new Date();
   q(clock, '.t').textContent = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
@@ -408,18 +496,19 @@ let ytState = -1, ytTime = 0, muted = true;
 const yt = () => q(vid, '.yt');
 function ytCmd(func, args = []){ yt().contentWindow && yt().contentWindow.postMessage(JSON.stringify({event: 'command', func, args}), '*'); }
 let ytId = '';
-function loadYT(id){
+function loadYT(id, auto = true){
   ytId = id; const f = yt(); muted = true; ytState = -1; ytTime = 0;
   const origin = location.origin && location.origin !== 'null' ? '&origin=' + encodeURIComponent(location.origin) : '';
   f.onload = () => f.contentWindow.postMessage(JSON.stringify({event: 'listening', id: 1, channel: 'widget'}), '*');
-  f.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&playsinline=1&rel=0&mute=1${origin}`;
+  const path = id.startsWith('list:') ? 'videoseries?list=' + id.slice(5) + '&' : id + '?';
+  f.src = `https://www.youtube.com/embed/${path}enablejsapi=1&playsinline=1&rel=0&mute=1&autoplay=${auto ? 1 : 0}${origin}`;
   syncBtns();
 }
 addEventListener('message', e => {
   if (!/youtube/.test(e.origin)) return;
   let d; try { d = JSON.parse(e.data); } catch { return; }
   const i = d && d.info; if (!i || typeof i !== 'object') return;
-  if ('playerState' in i) ytState = i.playerState;
+  if ('playerState' in i){ const was = ytState; ytState = i.playerState; if (ytState === 0 && was === 1 && queue.length) playAt(qi + 1); }
   if ('currentTime' in i) ytTime = i.currentTime;
   if ('muted' in i) muted = i.muted;
   syncBtns();
@@ -524,7 +613,7 @@ function setMode(m){
   toggleMenu(false);
 }
 /* air drawing: strokes live in 3D, hand size sets depth */
-const strokes = []; let stroke = null, penColor = '#5ee0ff';
+const strokes = []; let stroke = null, penColor = '#ffb454';
 let penLine = false;
 function onPanel(o, x, y){
   const d = rayDir(x, y), n = new THREE.Vector3(0, 0, 1).applyQuaternion(o.quaternion), den = n.dot(d);
@@ -654,11 +743,21 @@ const acts = {
   maps: () => { openWeb('https://maps.google.com/maps?q=Coimbatore&output=embed'); front(web); },
   kb: () => front(kb, -.12), wxHere: () => { front(wx); $('#bWx').textContent = 'Hide weather'; },
   worldT: () => setWorld(world === 'room' ? 'space' : 'room'),
-  ext: e => { const w = window.open(e.dataset.u, '_blank'); if (!w) toast('Tap that icon with your finger to open it (it leaves SK Vision)'); },
+  ext: e => { const w = window.open(e.dataset.u, '_blank'); if (!w) toast('Tap that icon with your finger to open it (it leaves Veer VR Vision)'); },
   key: e => { kText += e.dataset.k; kShow(); }, bksp: () => { kText = kText.slice(0, -1); kShow(); },
   kClear: () => { kText = ''; kShow(); }, kClose: () => { kb.element.hidden = true; },
   kGo: () => { if (!kText.trim()) return toast('Type something first'); openWeb(kText.trim()); front(web); },
-  kYT: () => { const id = parseId(kText); if (!id) return toast('Type or paste a YouTube link first'); loadYT(id); front(vid); toast('Tap the video once for sound'); },
+  kYT: () => ytFind(kText),
+  voice: () => voice(), tools: () => front(tool), toolClose: () => { tool.element.hidden = true; },
+  tAdd: e => { tLeft += 60 * e.dataset.m; tShow(); }, tRun: () => { tOn = !tOn && tLeft > 0; }, tReset: () => { tLeft = 0; tOn = false; tShow(); },
+  nType: () => { if (!kText.trim()) return toast('Type on the keyboard first'); addNote(kText); }, nClear: () => { notes.value = ''; saveNotes(); },
+  zoomIn: () => zoom(1), zoomOut: () => zoom(-1),
+  torch: () => { const t = camTrack(); if (!t?.getCapabilities?.().torch) return toast('Flashlight is not available on this camera'); torchOn = !torchOn; t.applyConstraints({advanced: [{torch: torchOn}]}).catch(() => toast('Could not switch the flashlight')); },
+  ytPick: e => playAt(+e.dataset.i), ytNext: () => ytId.startsWith('list:') ? ytCmd('nextVideo') : playAt(qi + 1),
+  ytPrev: () => ytId.startsWith('list:') ? ytCmd('previousVideo') : playAt(qi - 1),
+  ytResults: () => front(found), resClose: () => { found.element.hidden = true; },
+  cinema: e => { cinema = !cinema; cam.style.filter = cinema ? 'brightness(.12)' : ''; e.textContent = cinema ? 'Leave cinema' : 'Cinema'; if (cinema) front(vid); },
+  saveKey: () => { const v = $('#ytkey').value.trim(); try { localStorage.setItem('ytKey', v); toast(v ? 'Key saved on this phone' : 'Key removed'); $('#ytkey').value = ''; } catch { toast('This browser blocked saving'); } },
   ringClose: () => hideRing(),
   psHere: () => { front(ps); if (!castV.srcObject) toast('Open the cast page on your Mac, then Menu → PS5 cast'); },
   psCode: () => { toggleMenu(true); $('#castCode').focus(); },
@@ -681,7 +780,7 @@ const acts = {
   recenter: () => { layout(); objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
   skel: e => { showSkel = !showSkel; e.textContent = showSkel ? 'Hide hands' : 'Show hands'; },
   wx: e => { wx.element.hidden = !wx.element.hidden; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
-  load: () => { const id = parseId($('#url').value); if (!id) return toast('That does not look like a YouTube link'); loadYT(id); toggleMenu(false); toast('Loaded. Pinch Play, then tap Unmute on the video once for sound'); },
+  load: () => { toggleMenu(false); ytFind($('#url').value); },
   draw: () => { setMode('draw'); toast('Pinch and move to draw. Hand closer = nearer'); },
   game: () => startGame(),
   obj: () => { addObject(); toggleMenu(false); },
@@ -772,9 +871,10 @@ async function loadHands(st){
   try { hl = await HandLandmarker.createFromOptions(files, opts('GPU')); }
   catch { st('GPU busy, using CPU…'); hl = await HandLandmarker.createFromOptions(files, opts('CPU')); }
 }
-let handsPaused = false;
+let handsPaused = false, lastDet = 0;
 function track(now){
-  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT) return;
+  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT || now - lastDet < 30) return;
+  lastDet = now;
   lastT = cam.currentTime;
   try { res = hl.detectForVideo(cam, now); frames++; } catch {}
 }
@@ -833,34 +933,46 @@ function drawHand(P, size){
   hx.fillStyle = '#fff'; for (const p of P){ hx.beginPath(); hx.arc(p[0], p[1], 2.6, 0, 7); hx.fill(); }
   if (P.side && P.side !== '?'){
     const x = P[0][0], y = P[0][1] + 26;
-    hx.fillStyle = P.side === 'R' ? '#5ee0ff' : '#ff4f9a'; hx.beginPath(); hx.arc(x, y, 14, 0, 7); hx.fill();
+    hx.fillStyle = P.side === 'R' ? '#ffb454' : '#ff4f9a'; hx.beginPath(); hx.arc(x, y, 14, 0, 7); hx.fill();
     hx.fillStyle = '#001018'; hx.font = '700 15px -apple-system,system-ui,sans-serif'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.fillText(P.side, x, y + 1);
   }
 }
+/* One Euro filter: steady when the hand is still, quick when it moves */
+const eX = {}, eY = {}; let lost = 0;
+function euro(f, v, dt){
+  const al = c => 1 / (1 + 1 / (2 * Math.PI * c * Math.max(dt, .001)));
+  f.d += al(1) * ((v - f.v) / Math.max(dt, .001) - f.d);
+  return f.v += al(1.3 + .012 * Math.abs(f.d)) * (v - f.v);
+}
+const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 function handle(dt){
   hx.clearRect(0, 0, W, H);
   const hd = (res && (res.handednesses || res.handedness)) || [];
   const hands = ((res && res.landmarks) || []).map((lm, i) => {
     const P = lm.map(toScr), n = hd[i] && hd[i][0] && hd[i][0].categoryName;
-    P.side = n ? (((n === 'Left') !== swapLR) ? 'L' : 'R') : '?'; return P;
+    P.side = n ? (((n === 'Left') !== swapLR) ? 'L' : 'R') : '?';
+    const flat = dist(P[4], P[8]) / (dist(P[0], P[9]) || 1), w = res.worldLandmarks && res.worldLandmarks[i];
+    P.pinch = w ? (flat + d3(w[4], w[8]) / (d3(w[0], w[9]) || 1)) / 2 : flat; return P;
   });
   hands.sort((a, b) => (b.side === handCfg.pointer) - (a.side === handCfg.pointer));
   sides = hands.map(h => h.side).sort().join('+');
   if (!hands.length){
+    lost += dt; if (pinching && lost < .25) return [];
     if (pinching) pinchEnd(); cur.on = false; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
     if (ringOn){ ringKeep -= dt; if (ringKeep <= 0) hideRing(); }
     for (const o of panels) o.element.classList.remove('aim');
     return [];
   }
   if (showSkel) hands.forEach(P => drawHand(P, dist(P[0], P[9])));
-  const P = hands[0], size = dist(P[0], P[9]) || 1, pd = dist(P[4], P[8]) / size;
+  const P = hands[0], size = dist(P[0], P[9]) || 1, pd = P.pinch;
+  lost = 0;
   const ext = (t, p) => dist(P[0], P[t]) > dist(P[0], P[p]) * 1.12;
   const pointing = ext(8, 6) && !ext(12, 10) && !ext(16, 14) && pd > .42;
 
   // cursor: fingertip when pointing, between thumb and index otherwise
   const tx = pointing ? P[8][0] : (P[4][0] + P[8][0]) / 2, ty = pointing ? P[8][1] : (P[4][1] + P[8][1]) / 2;
-  if (!cur.on){ cur.x = tx; cur.y = ty; cur.on = true; }
-  const k = pinching ? .4 : .55; cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
+  if (!cur.on){ eX.v = tx; eY.v = ty; eX.d = eY.d = 0; cur.on = true; }
+  cur.x = euro(eX, tx, dt); cur.y = euro(eY, ty, dt);
 
   // pinch (looser than v1 so it catches easier)
   if (!pinching && pd < .33) pinchStart(size);
@@ -875,7 +987,7 @@ function handle(dt){
   }
   if (drag && pinching){
     const H2 = hands[1];
-    if (H2 && dist(H2[4], H2[8]) / (dist(H2[0], H2[9]) || 1) < .36) twoHandScale(Math.max(30, dist([cur.x, cur.y], [(H2[4][0] + H2[8][0]) / 2, (H2[4][1] + H2[8][1]) / 2])));
+    if (H2 && H2.pinch < .36) twoHandScale(Math.max(30, dist([cur.x, cur.y], [(H2[4][0] + H2[8][0]) / 2, (H2[4][1] + H2[8][1]) / 2])));
     else drag.span0 = 0;
     dragTo(cur.x, cur.y);
   }
@@ -912,15 +1024,15 @@ function handle(dt){
   g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, hot ? 'rgba(94,224,255,.95)' : 'rgba(255,255,255,.8)');
   if (!pointing){ hx.strokeStyle = g; hx.lineWidth = 3; hx.beginPath(); hx.moveTo(...P[0]); hx.lineTo(cur.x, cur.y); hx.stroke(); }
   hx.beginPath(); hx.arc(cur.x, cur.y, pinching ? 9 : pointing ? 11 : 15, 0, 7);
-  hx.lineWidth = 3; hx.strokeStyle = mode === 'draw' ? penColor : hot ? '#5ee0ff' : '#fff'; hx.stroke();
-  if (pinching){ hx.fillStyle = mode === 'draw' ? penColor : '#5ee0ff'; hx.fill(); }
+  hx.lineWidth = 3; hx.strokeStyle = mode === 'draw' ? penColor : hot ? '#ffb454' : '#fff'; hx.stroke();
+  if (pinching){ hx.fillStyle = mode === 'draw' ? penColor : '#ffb454'; hx.fill(); }
   if (dwellT > .03){
     hx.beginPath(); hx.arc(cur.x, cur.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, dwellT / dwellNeed()));
-    hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 5; hx.stroke();
+    hx.strokeStyle = '#ffb454'; hx.lineWidth = 5; hx.stroke();
   }
   if (palmT > .05 && !ringOn && palmPos){
     hx.beginPath(); hx.arc(palmPos[0], palmPos[1], size * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmT / .9));
-    hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 6; hx.stroke();
+    hx.strokeStyle = '#ffb454'; hx.lineWidth = 6; hx.stroke();
   }
   return hands.map(h => h[8]);   // fingertips, for the pop game
 }
@@ -1011,12 +1123,12 @@ function snapshot(){
   gl.render(glScene, camera); x.drawImage($('#gl'), 0, 0, W, H);
   x.drawImage(fxc, 0, 0, W, H); x.drawImage(hc, 0, 0, W, H);
   x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(W - 128, H - 40, 116, 28);
-  x.fillStyle = '#5ee0ff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('SK Vision', W - 70, H - 25);
+  x.fillStyle = '#ffb454'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('Veer VR Vision', W - 70, H - 25);
   const url = c.toDataURL('image/jpeg', .9);
   $('#shotImg').src = url; $('#shot').hidden = false; hideRing(); toggleMenu(false);
   $('#shareB').onclick = async () => {
-    try { const blob = await (await fetch(url)).blob(), f = new File([blob], 'sk-vision.jpg', {type: 'image/jpeg'});
-      if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: 'SK Vision'}); else toast('Long-press the picture to save it');
+    try { const blob = await (await fetch(url)).blob(), f = new File([blob], 'veer-vr-vision.jpg', {type: 'image/jpeg'});
+      if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: 'Veer VR Vision'}); else toast('Long-press the picture to save it');
     } catch {}
   };
 }
@@ -1035,7 +1147,7 @@ function loop(now){
   if (now - fpsT > 1000){
     fps = frames; frames = 0; fpsT = now;
     $('#dot').classList.toggle('ok', tips.length > 0);
-    $('#chipT').textContent = (hl ? (sides ? 'Hands: ' + sides : 'Show your hand') + ` · ${fps} fps` : 'Hands off') + (motionOK && ori ? ' · Motion on' : ' · Motion off');
+    $('#chipT').textContent = `Camera ${Math.round(camTrack()?.getSettings().frameRate || 0)} fps · ` + (hl ? (sides ? 'Hands: ' + sides : 'Show your hand') + ` · ${fps} fps` : 'Hands off') + (motionOK && ori ? ' · Motion on' : ' · Motion off');
   }
   requestAnimationFrame(loop);
 }
@@ -1058,7 +1170,7 @@ $('#go').addEventListener('click', async () => {
   } catch { motionOK = false; }
   try {
     st('Opening camera…');
-    const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
+    const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 60}}});
     cam.srcObject = s; await cam.play();
   } catch {
     st('Camera blocked. Allow camera access for this site in Chrome settings, then try again.'); $('#go').disabled = false; return;
@@ -1067,7 +1179,7 @@ $('#go').addEventListener('click', async () => {
   try { await loadHands(st); } catch { toast('Hand tracking failed to load. Finger taps still work'); }
   $('#start').remove();
   keepAwake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
-  loadYT('aqz-KE-bpKQ'); loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
+  loadYT('aqz-KE-bpKQ', false); loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
   layout(); requestAnimationFrame(loop);
   addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
   setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); }, 450);
