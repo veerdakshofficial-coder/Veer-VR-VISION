@@ -118,6 +118,11 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #menu button{min-height:48px;border-radius:14px}
 .tm{font-size:64px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .notes{width:100%;height:150px;border-radius:14px;border:0;padding:12px;background:rgba(255,255,255,.08);color:inherit;font:inherit;margin-top:10px}
+#tkb{position:fixed;inset:0;z-index:6;pointer-events:none}
+#tkb[hidden]{display:none}
+#tkb button{position:absolute;pointer-events:auto;margin:0;padding:0;min-height:0;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(20,16,28,.5);color:#fff;font:600 18px system-ui,sans-serif}
+#tkb button.flash{background:var(--acc);color:#1b1000}
+#tkb p{position:absolute;left:8px;right:8px;margin:0;text-align:center;font-size:18px;text-shadow:0 1px 4px #000}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -145,8 +150,10 @@ button.sel{border-color:var(--acc);color:var(--acc)}
   <div id="toast"></div>
   <div id="ring" hidden></div>
   <div id="menu" hidden>
+    <h3>Open</h3>
+    <div class="row"><button data-act="ytHere">YouTube</button><button data-act="kb">Keyboard</button><button data-act="tableKb">Table keyboard</button><button data-act="clockHere">Clock</button><button data-act="wxHere">Weather</button><button data-act="helpHere">Help</button><button data-act="closeAll">Close all windows</button></div>
     <h3>Tools</h3>
-    <div class="row"><button data-act="voice">Voice command</button><button data-act="tools">Timer and notes</button><button data-act="torch">Flashlight</button><button data-act="zoomIn">Zoom in</button><button data-act="zoomOut">Zoom out</button></div>
+    <div class="row"><button data-act="fullYT">Full YouTube</button><button data-act="voice">Voice command</button><button data-act="tools">Timer and notes</button><button data-act="torch">Flashlight</button><button data-act="zoomIn">Zoom in</button><button data-act="zoomOut">Zoom out</button></div>
     <h3>Play</h3>
     <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
     <h3>World</h3>
@@ -171,6 +178,7 @@ button.sel{border-color:var(--acc);color:var(--acc)}
     <div class="row" style="justify-content:center"><button id="shareB">Share</button><button data-act="shotClose">Close</button></div></div>
 </div>
 
+<div id="tkb" hidden></div>
 <button id="mic" data-act="voice">Voice</button>
 <div id="start">
   <div class="card">
@@ -311,6 +319,74 @@ function voice(){
   rec.onend = () => { rec = null; $('#mic').classList.remove('on'); };
   rec.start(); $('#mic').classList.add('on'); toast('Listening');
 }
+/* table keyboard: rest both hands to place it, then tap the table. Phone must stay still. */
+const tk = {on: false, keys: [], f: {}, last: null, time: 0, still: 0, prev: null, hit: 0, line: null};
+function tkClose(){ tk.on = false; $('#tkb').hidden = true; $('#mic').hidden = false; }
+function tkOpen(){
+  if (!hl) return toast('Hand tracking is not ready');
+  toggleMenu(false); panels.forEach(o => o.element.hidden = true);
+  Object.assign(tk, {on: true, keys: [], f: {}, still: 0, prev: null, last: null});
+  const el = $('#tkb'), p = document.createElement('p'), x = document.createElement('button');
+  p.style.top = '70px'; p.textContent = 'Rest both hands on the table and hold still';
+  x.textContent = 'Cancel'; x.dataset.act = 'tk'; x.dataset.k = 'Done'; x.style.cssText = 'left:12px;bottom:20px;width:90px;height:48px';
+  el.replaceChildren(p, x); el.hidden = false; $('#mic').hidden = true; tk.line = p;
+}
+function tkPlace(tips){
+  const xs = tips.map(p => p[0]), lo = Math.min(...xs), hi = Math.max(...xs);
+  const w = Math.min(W / 10.6, Math.max(W / 16, (hi - lo) / 9)), h = Math.max(36, w * 1.15);
+  const left = Math.max(0, Math.min(W - w * 10.5, (lo + hi) / 2 - w * 5));
+  const home = Math.max(h * 2, Math.min(H - h * 2.6, tips.reduce((a, p) => a + p[1], 0) / tips.length));
+  const rows = [[0, [...'qwertyuiop']], [.25, [...'asdfghjkl']], [.75, [...'zxcvbnm', '⌫']], [.25, ['Done', ['space', 4], ['YouTube', 2], 'Go']]];
+  const el = $('#tkb'); el.replaceChildren(tk.line); tk.keys = [];
+  rows.forEach(([off, row], r) => {
+    let x = left + off * w;
+    for (const item of row){
+      const [k, n] = Array.isArray(item) ? item : [item, item === 'Done' || item === 'Go' ? 1.5 : 1];
+      const key = {k, x, y: home + (r - 1.5) * h, w: w * n, h, el: document.createElement('button')};
+      Object.assign(key.el, {textContent: k}); Object.assign(key.el.dataset, {act: 'tk', k});
+      key.el.style.cssText = `left:${x + 2}px;top:${key.y + 2}px;width:${key.w - 4}px;height:${h - 4}px`;
+      el.append(key.el); tk.keys.push(key); x += key.w;
+    }
+  });
+  tk.line.style.top = Math.max(60, home - h * 1.5 - 32) + 'px'; tk.line.textContent = kText || 'Start typing';
+}
+function tkPress(k){
+  if (k === 'Done') return tkClose();
+  if (k === 'Go'){ tkClose(); return acts.kGo(); }
+  if (k === 'YouTube'){ tkClose(); return ytFind(kText); }
+  kText = k === '⌫' ? kText.slice(0, -1) : kText + (k === 'space' ? ' ' : k);
+  kShow(); tk.line.textContent = kText || 'Start typing'; navigator.vibrate?.(15);
+}
+function tkStep(hands){
+  if (res === tk.last) return;
+  const now = performance.now(), dt = Math.min(.2, (now - tk.time) / 1000) || .033; tk.last = res; tk.time = now;
+  if (!tk.keys.length){
+    const tips = hands.flatMap(P => [8, 12, 16, 20].map(i => P[i]));
+    const steady = hands.length === 2 && tk.prev && tips.every((p, i) => dist(p, tk.prev[i]) < 8);
+    tk.prev = tips; tk.still = steady ? tk.still + dt : 0;
+    if (tk.still > 1.2) tkPlace(tips);
+    return;
+  }
+  let best = null;
+  for (const P of hands){
+    const size = dist(P[0], P[9]) || 1;
+    for (const t of [4, 8, 12, 16, 20]){
+      const id = P.side + t, f = tk.f[id] || (tk.f[id] = {peak: 0, rest: 0});
+      const rel = (P[t][1] - P[t === 4 ? 2 : t - 3][1]) / size, v = f.rel === undefined ? 0 : (rel - f.rel) / dt;
+      f.rel = rel;
+      if (v > 1.4) f.peak = Math.max(f.peak, v);
+      else if (f.peak && v < .3){
+        if (now - f.rest > 250 && (!best || f.peak > best.peak)) best = {peak: f.peak, f, t, p: P[t]};
+        f.peak = 0;
+      }
+    }
+  }
+  if (!best || now - tk.hit < 90) return;
+  const [x, y] = best.p;
+  const key = best.t === 4 ? tk.keys.find(k => k.k === 'space') : tk.keys.find(k => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h);
+  if (!key) return;
+  tk.hit = best.f.rest = now; key.el.classList.add('flash'); setTimeout(() => key.el.classList.remove('flash'), 150); tkPress(key.k);
+}
 let queue = [], qi = -1, cinema = false;
 function note(msg){ const p = document.createElement('p'); p.textContent = msg; q(found, '.yres').replaceChildren(p); }
 function playAt(i){ if (!queue.length) return toast('Search for something first'); qi = (i + queue.length) % queue.length; loadYT(queue[qi]); front(vid); }
@@ -318,6 +394,7 @@ async function ytFind(text){
   text = (text || '').trim(); if (!text) return toast('Type a search or paste a link');
   const list = text.match(/[?&]list=([\w-]+)/), id = parseId(text);
   if (list || (id && (/youtu/.test(text) || /\d|_/.test(id)))){ queue = []; loadYT(list ? 'list:' + list[1] : id); return front(vid); }
+  if (window.VeerNative) return VeerNative.open('https://m.youtube.com/results?search_query=' + encodeURIComponent(text));
   front(found); let key = ''; try { key = localStorage.getItem('ytKey') || ''; } catch {}
   if (!key) return note('To search here, add your free YouTube API key in Menu. You can still paste any video or playlist link.');
   note('Searching…');
@@ -429,6 +506,7 @@ const kShow = () => { q(kb, '.ktext').textContent = kText; };
 function front(o, yOff = 0, yaw = 0){ o.element.hidden = false; toggleMenu(false); const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
 const webHist = [];
 function openWeb(u, push = true){
+  if (window.VeerNative) return VeerNative.open(/^https?:\/\//i.test(u) ? u : /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://www.google.com/search?q=' + encodeURIComponent(u));
   if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://en.m.wikipedia.org/w/index.php?search=' + encodeURIComponent(u);
   if (push) webHist.push(u);
   q(web, '.wf').src = u; q(web, '.wOpen').href = u; toast('Loading… if it stays blank, tap Open in Chrome');
@@ -748,6 +826,9 @@ const acts = {
   kClear: () => { kText = ''; kShow(); }, kClose: () => { kb.element.hidden = true; },
   kGo: () => { if (!kText.trim()) return toast('Type something first'); openWeb(kText.trim()); front(web); },
   kYT: () => ytFind(kText),
+  fullYT: () => { toggleMenu(false); window.VeerNative ? VeerNative.open('https://m.youtube.com/') : toast('Full YouTube needs the Android app'); },
+  tableKb: () => tkOpen(), tk: e => tkPress(e.dataset.k),
+  clockHere: () => front(clock), helpHere: () => front(info), closeAll: () => { panels.forEach(o => o.element.hidden = true); tkClose(); toggleMenu(false); },
   voice: () => voice(), tools: () => front(tool), toolClose: () => { tool.element.hidden = true; },
   tAdd: e => { tLeft += 60 * e.dataset.m; tShow(); }, tRun: () => { tOn = !tOn && tLeft > 0; }, tReset: () => { tLeft = 0; tOn = false; tShow(); },
   nType: () => { if (!kText.trim()) return toast('Type on the keyboard first'); addNote(kText); }, nClear: () => { notes.value = ''; saveNotes(); },
@@ -899,8 +980,10 @@ function focusToggle(o){
     o.userData.dist = Math.min(o.userData.dist, 1050); front(o); toast('In front. Draw on it, or double-pinch again to send it back');
   }
 }
+let nat = false;
 function pinchStart(size){
   pinching = true;
+  if (window.VeerNative && VeerNative.touch(0, cur.x / W, cur.y / H)){ nat = true; return; }
   const t = hoverEl || pick(cur.x, cur.y);        // sticky: use what you were aiming at before fingers closed
   if (t){ run(t); return; }
   if (mode === 'draw'){
@@ -917,6 +1000,7 @@ function pinchStart(size){
 }
 function pinchEnd(){
   pinching = false;
+  if (nat){ VeerNative.touch(1, cur.x / W, cur.y / H); nat = false; return; }
   if (pend && !drag && pend.video && performance.now() - pend.t < 350) playTimer = setTimeout(() => acts.play(), 380);
   pend = null; stroke = null; endDrag();
 }
@@ -957,6 +1041,7 @@ function handle(dt){
   hands.sort((a, b) => (b.side === handCfg.pointer) - (a.side === handCfg.pointer));
   sides = hands.map(h => h.side).sort().join('+');
   if (!hands.length){
+    window.VeerNative?.cursor(-1, -1);
     lost += dt; if (pinching && lost < .25) return [];
     if (pinching) pinchEnd(); cur.on = false; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
     if (ringOn){ ringKeep -= dt; if (ringKeep <= 0) hideRing(); }
@@ -964,6 +1049,7 @@ function handle(dt){
     return [];
   }
   if (showSkel) hands.forEach(P => drawHand(P, dist(P[0], P[9])));
+  if (tk.on){ if (pinching) pinchEnd(); cur.on = false; setHover(null); tkStep(hands); return []; }
   const P = hands[0], size = dist(P[0], P[9]) || 1, pd = P.pinch;
   lost = 0;
   const ext = (t, p) => dist(P[0], P[t]) > dist(P[0], P[p]) * 1.12;
@@ -991,7 +1077,9 @@ function handle(dt){
     else drag.span0 = 0;
     dragTo(cur.x, cur.y);
   }
-  if (!pinching) setHover(pick(cur.x, cur.y));
+  const onNat = window.VeerNative ? VeerNative.cursor(cur.x / W, cur.y / H) : false;
+  if (nat) VeerNative.touch(2, cur.x / W, cur.y / H);
+  if (!pinching) setHover(onNat ? null : pick(cur.x, cur.y));
   const over = !pinching && mode === 'ui' && !hoverEl && panelAt(cur.x, cur.y);
   for (const o of panels) o.element.classList.toggle('aim', o === over || (drag && drag.o === o));
 
@@ -1068,7 +1156,7 @@ function restoreLayout(){
   if (L.web){ webHist.push(L.web); q(web, '.wf').src = L.web; q(web, '.wOpen').href = L.web; }
   if (L.st && !/NSE|BSE/.test(L.st)) q(stocks, '.stf').src = L.st;
   if (!sp.element.hidden) spInit();
-  if (L.yt && L.yt !== ytId) loadYT(L.yt);
+  if (L.yt && L.yt !== ytId) loadYT(L.yt, false);
   for (const d of L.objs || []){ const g = addObject(d.k); g.position.copy(abs(d.p)); g.scale.setScalar(d.s || .7); g.rotation.set(d.r[0], d.r[1], 0); }
   $('#bKeep').textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off');
   if (keepDraw) for (const s of L.strokes || []){ if (s.on){ if (NAMED[s.on]) strokes.push({c: s.c, panel: NAMED[s.on], pts: s.pts.map(a => new THREE.Vector3().fromArray(a))}); } else strokes.push({c: s.c, pts: s.pts.map(abs)}); }
@@ -1182,7 +1270,7 @@ $('#go').addEventListener('click', async () => {
   loadYT('aqz-KE-bpKQ', false); loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
   layout(); requestAnimationFrame(loop);
   addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
-  setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); }, 450);
+  setTimeout(() => { restoreLayout(); panels.forEach(o => o.element.hidden = true); $('#bWx').textContent = 'Show weather'; toast('Open Menu to add a window'); setInterval(saveLayout, 3000); }, 450);
   if (!motionOK) toast('Motion is off, so things will not stay put');
 });
 }
